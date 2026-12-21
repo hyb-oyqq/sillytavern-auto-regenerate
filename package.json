@@ -1,0 +1,10 @@
+{
+  "name": "sillytavern-auto-regenerate",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "check": "node --check index.js && node --check retry-policy.js && node --check retry-controller.js"
+  }
+}
