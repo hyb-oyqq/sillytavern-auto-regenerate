@@ -196,21 +196,36 @@ test('a synchronous generation failure clears pending state and reports error', 
     assert.equal(f.calls.generate, 1);
 });
 
-test('automatic retry waits for native streaming cleanup in the next task', async () => {
+test('automatic retry waits until the previous native streaming processor is released', async () => {
     let nativeCleanupFinished = false;
-    setTimeout(() => { nativeCleanupFinished = true; }, 0);
     const f = fixture({
         replies: ['合格回复'],
         countTokens: async text => text === '合格回复' ? 32 : 1,
         generate: async () => {
             f.calls.generate++;
             assert.equal(nativeCleanupFinished, true, 'retry must not overlap native streaming cleanup');
+            assert.equal(f.context.streamingProcessor, null);
             f.controller.onGenerationStarted('regenerate');
             f.context.chat.at(-1).mes = '合格回复';
             await f.controller.onGenerationEnded();
         },
     });
+    f.context.streamingProcessor = { type: 'normal', isFinished: true };
+    setTimeout(() => {
+        f.context.streamingProcessor = null;
+        nativeCleanupFinished = true;
+    }, 20);
     await finishNormal(f);
     assert.equal(f.calls.generate, 1);
     assert.equal(f.controller.getState().status, 'passed');
+});
+
+test('another extension generation cancels a retry waiting for streaming release', async () => {
+    const f = fixture({ generate: async () => { f.calls.generate++; } });
+    f.context.streamingProcessor = { type: 'normal', isFinished: true };
+    setTimeout(() => f.controller.onGenerationStarted('normal'), 5);
+    setTimeout(() => { f.context.streamingProcessor = null; }, 20);
+    await finishNormal(f);
+    assert.equal(f.calls.generate, 0);
+    assert.equal(f.controller.getState().status, 'generating');
 });
