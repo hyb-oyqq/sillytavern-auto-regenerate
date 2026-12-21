@@ -1,0 +1,127 @@
+import { evaluateMessage, normalizeSettings } from './retry-policy.js';
+
+const TRACKED_TYPES = new Set(['normal', 'regenerate', 'swipe', 'continue']);
+
+export function createRetryController({ getContext, getSettings, countTokens, generate,
+    notify = {}, logger = console, onStatus = () => {} }) {
+    let session = null;
+    let pending = null;
+    let state = { status: 'idle', retries: 0, tokenCount: null };
+
+    function publish(status, retries = session?.retries || 0, tokenCount = null) {
+        state = { status, retries, tokenCount };
+        onStatus({ ...state });
+    }
+
+    function cancel(reason = 'cancelled') {
+        const retries = session?.retries || pending?.retries || state.retries || 0;
+        session = null;
+        pending = null;
+        publish(reason === 'ignored' ? 'idle' : 'cancelled', retries);
+    }
+
+    function isCurrent(snapshot) {
+        const context = getContext();
+        if (session !== snapshot || context.chat !== snapshot.chat || context.chatId !== snapshot.chatId) return false;
+        if (!snapshot.message) return true;
+        return snapshot.targetIndex === context.chat.length - 1
+            && context.chat[snapshot.targetIndex] === snapshot.message
+            && snapshot.message.mes === snapshot.text;
+    }
+
+    function generationFailed(error, marker) {
+        const ownsState = pending === marker || session === marker.owner || session?.origin === marker;
+        if (!ownsState) return;
+        if (pending === marker) pending = null;
+        if (session === marker.owner || session?.origin === marker) session = null;
+        publish('error', marker.retries);
+        logger.error('[AutoRegenerate] Regeneration failed', error);
+        notify.error?.(`自动重新生成失败：${error?.message || error}`);
+    }
+
+    function onGenerationStarted(type, _options = {}, dryRun = false) {
+        if (dryRun) return;
+        if (!TRACKED_TYPES.has(type)) { cancel('ignored'); return; }
+        const context = getContext();
+        const candidate = pending;
+        const automatic = type === 'regenerate' && candidate
+            && context.chat === candidate.chat && context.chatId === candidate.chatId
+            && context.chat[candidate.index] === candidate.message;
+        pending = null;
+        session = {
+            chat: context.chat, chatId: context.chatId, type,
+            retries: automatic ? candidate.retries : 0,
+            origin: automatic ? candidate : null,
+            checking: false, message: null, targetIndex: -1, text: '',
+        };
+        publish('generating', session.retries);
+    }
+
+    async function onGenerationEnded() {
+        const current = session;
+        if (!current || current.checking) return;
+        current.checking = true;
+        publish('checking', current.retries);
+        const context = getContext();
+        if (context.chat !== current.chat || context.chatId !== current.chatId) { cancel('stale'); return; }
+        const index = context.chat.length - 1;
+        const message = context.chat[index];
+        if (!message || message.is_user || message.is_system) { session = null; publish('idle'); return; }
+        current.message = message;
+        current.targetIndex = index;
+        current.text = typeof message.mes === 'string' ? message.mes : '';
+
+        const result = await evaluateMessage(message, getSettings(), countTokens);
+        if (!isCurrent(current)) { if (session === current) cancel('stale'); return; }
+        if (!normalizeSettings(getSettings()).enabled) { cancel('disabled'); return; }
+        if (result.status === 'error') {
+            session = null;
+            publish('error', current.retries);
+            logger.error('[AutoRegenerate] Token count failed', result.error);
+            notify.error?.(`无法计算回复 token：${result.error?.message || result.error}`);
+            return;
+        }
+        if (result.status === 'pass') {
+            const retries = current.retries;
+            session = null;
+            publish('passed', retries, result.tokenCount);
+            if (retries > 0) notify.success?.(`重新生成成功，当前回复 ${result.tokenCount ?? '已达标'} tokens`);
+            return;
+        }
+
+        const settings = normalizeSettings(getSettings());
+        if (current.retries >= settings.maxRetries) {
+            session = null;
+            publish('capped', current.retries, result.tokenCount);
+            notify.warning?.(`已达到自动重试上限（${current.retries}/${settings.maxRetries}），保留最后一次回复`);
+            return;
+        }
+
+        const marker = {
+            owner: current, chat: current.chat, chatId: current.chatId,
+            message, index, text: current.text, retries: current.retries + 1,
+        };
+        pending = marker;
+        publish('retrying', marker.retries, result.tokenCount);
+        const reason = result.reason === 'empty' ? '空回复' : `回复仅 ${result.tokenCount} tokens`;
+        notify.info?.(`${reason}，正在自动重新生成（${marker.retries}/${settings.maxRetries}）`);
+        try {
+            Promise.resolve(generate('regenerate')).catch(error => generationFailed(error, marker));
+        } catch (error) {
+            generationFailed(error, marker);
+        }
+    }
+
+    function onMessageEdited(index) {
+        if (session?.targetIndex === Number(index) || pending?.index === Number(index)) cancel('edited');
+    }
+
+    function onSettingsChanged() {
+        if (!normalizeSettings(getSettings()).enabled) cancel('disabled');
+    }
+
+    return {
+        onGenerationStarted, onGenerationEnded, cancel, onMessageEdited, onSettingsChanged,
+        getState: () => ({ ...state }),
+    };
+}
