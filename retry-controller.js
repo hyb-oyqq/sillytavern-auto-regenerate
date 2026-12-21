@@ -1,9 +1,10 @@
 import { evaluateMessage, normalizeSettings } from './retry-policy.js';
+import { appendRetryHistory, setRetryHistory } from './retry-history.js';
 
 const TRACKED_TYPES = new Set(['normal', 'regenerate', 'swipe', 'continue']);
 
 export function createRetryController({ getContext, getSettings, countTokens, generate,
-    notify = {}, logger = console, onStatus = () => {} }) {
+    notify = {}, logger = console, onStatus = () => {}, persist = async () => {} }) {
     let session = null;
     let pending = null;
     let state = { status: 'idle', retries: 0, tokenCount: null };
@@ -75,6 +76,7 @@ export function createRetryController({ getContext, getSettings, countTokens, ge
             chat: context.chat, chatId: context.chatId, type,
             retries: automatic ? candidate.retries : 0,
             origin: automatic ? candidate : null,
+            history: automatic ? candidate.history : [],
             checking: false, historyRestored: false, message: null, targetIndex: -1, text: '',
         };
         publish('generating', session.retries);
@@ -90,7 +92,9 @@ export function createRetryController({ getContext, getSettings, countTokens, ge
         const index = context.chat.length - 1;
         const message = context.chat[index];
         if (!message || message.is_user || message.is_system) { session = null; publish('idle'); return; }
+        if (current.origin) setRetryHistory(message, current.history);
         restoreRegenerateHistory(current, message);
+        if (current.origin) await persist();
         current.message = message;
         current.targetIndex = index;
         current.text = typeof message.mes === 'string' ? message.mes : '';
@@ -125,6 +129,7 @@ export function createRetryController({ getContext, getSettings, countTokens, ge
             owner: current, chat: current.chat, chatId: current.chatId,
             message, index, text: current.text, retries: current.retries + 1,
         };
+        marker.history = appendRetryHistory(message, result, marker.retries);
         pending = marker;
         publish('retrying', marker.retries, result.tokenCount);
         const reason = result.reason === 'empty'

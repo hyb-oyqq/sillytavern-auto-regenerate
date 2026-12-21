@@ -8,7 +8,7 @@ function fixture(overrides = {}) {
         { is_user: false, mes: '' },
     ] };
     const settings = { enabled: true, minTokens: 32, maxRetries: 3 };
-    const calls = { generate: 0, tokens: 0, info: [], error: [], success: [], warning: [] };
+    const calls = { generate: 0, tokens: 0, persist: 0, info: [], error: [], success: [], warning: [] };
     const replies = overrides.replies || [];
     const generations = [];
     const generate = overrides.generate || (async type => {
@@ -32,6 +32,7 @@ function fixture(overrides = {}) {
             success: text => calls.success.push(text), warning: text => calls.warning.push(text),
         },
         logger: { error() {} },
+        persist: async () => { calls.persist++; },
     });
     async function settle() {
         for (let index = 0; index < generations.length; index++) await generations[index];
@@ -264,4 +265,27 @@ test('a delayed native cleanup is not misreported as a timeout', async () => {
     } finally {
         Date.now = originalNow;
     }
+});
+
+
+test('empty replies remain as swipes and retry records cross replacement messages', async () => {
+    const replies = ['', '合格回复'];
+    const f = fixture({
+        countTokens: async text => text === '合格回复' ? 32 : 0,
+        generate: async () => {
+            f.calls.generate++;
+            f.controller.onGenerationStarted('regenerate');
+            f.context.chat[f.context.chat.length - 1] = { is_user: false, mes: replies.shift() };
+            await f.controller.onGenerationEnded();
+        },
+    });
+    await finishNormal(f);
+    const message = f.context.chat.at(-1);
+    assert.equal(f.calls.generate, 2);
+    assert.equal(f.calls.persist, 2);
+    assert.deepEqual(message.swipes, ['', '', '合格回复']);
+    assert.equal(message.swipe_id, 2);
+    assert.equal(message.extra.autoRegenerate.retries, 2);
+    assert.deepEqual(message.extra.autoRegenerate.history.map(x => x.attempt), [1, 2]);
+    assert.deepEqual(message.extra.autoRegenerate.history.map(x => x.reason), ['empty', 'empty']);
 });
