@@ -195,3 +195,22 @@ test('a synchronous generation failure clears pending state and reports error', 
     await f.controller.onGenerationEnded();
     assert.equal(f.calls.generate, 1);
 });
+
+test('automatic retry waits for native streaming cleanup in the next task', async () => {
+    let nativeCleanupFinished = false;
+    setTimeout(() => { nativeCleanupFinished = true; }, 0);
+    const f = fixture({
+        replies: ['合格回复'],
+        countTokens: async text => text === '合格回复' ? 32 : 1,
+        generate: async () => {
+            f.calls.generate++;
+            assert.equal(nativeCleanupFinished, true, 'retry must not overlap native streaming cleanup');
+            f.controller.onGenerationStarted('regenerate');
+            f.context.chat.at(-1).mes = '合格回复';
+            await f.controller.onGenerationEnded();
+        },
+    });
+    await finishNormal(f);
+    assert.equal(f.calls.generate, 1);
+    assert.equal(f.controller.getState().status, 'passed');
+});

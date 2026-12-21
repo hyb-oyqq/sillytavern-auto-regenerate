@@ -129,6 +129,9 @@ export function createRetryController({ getContext, getSettings, countTokens, ge
         publish('retrying', marker.retries, result.tokenCount);
         const reason = result.reason === 'empty' ? '空回复' : `回复仅 ${result.tokenCount} tokens`;
         notify.info?.(`${reason}，正在自动重新生成（${marker.retries}/${settings.maxRetries}）`);
+        // GENERATION_ENDED fires before native Generate returns; streaming cleanup still owns global state.
+        await new Promise(resolve => setTimeout(resolve, 0));
+        if (pending !== marker || !isCurrent(current)) return;
         try {
             Promise.resolve(generate('regenerate')).catch(error => generationFailed(error, marker));
         } catch (error) {
