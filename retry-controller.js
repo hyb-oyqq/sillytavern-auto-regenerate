@@ -116,12 +116,19 @@ export function createRetryController({ getContext, getSettings, countTokens, ge
         if (session?.targetIndex === Number(index) || pending?.index === Number(index)) cancel('edited');
     }
 
+    function onMessageDeleted() {
+        // SillyTavern removes the previous reply as part of every native regenerate.
+        // That internal deletion must not cancel the replacement generation session.
+        if (session?.type === 'regenerate') return;
+        cancel('deleted');
+    }
+
     function onSettingsChanged() {
         if (!normalizeSettings(getSettings()).enabled) cancel('disabled');
     }
 
     return {
-        onGenerationStarted, onGenerationEnded, cancel, onMessageEdited, onSettingsChanged,
+        onGenerationStarted, onGenerationEnded, cancel, onMessageEdited, onMessageDeleted, onSettingsChanged,
         getState: () => ({ ...state }),
     };
 }

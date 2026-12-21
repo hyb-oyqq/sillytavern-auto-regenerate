@@ -121,6 +121,28 @@ test('duplicate completion events cannot start parallel retries', async () => {
     assert.equal(f.calls.generate, 1);
 });
 
+test('native regenerate deletion does not cancel the new regeneration session', async () => {
+    const f = fixture({ replies: ['合格回复'], countTokens: async () => 32 });
+    f.controller.onGenerationStarted('regenerate');
+    f.controller.onMessageDeleted(1);
+    await f.controller.onGenerationEnded();
+    await f.settle();
+    assert.equal(f.calls.generate, 1);
+    assert.equal(f.controller.getState().status, 'passed');
+});
+
+test('deletion still cancels a non-regenerate pending check', async () => {
+    let release;
+    const f = fixture({ countTokens: () => new Promise(resolve => { release = () => resolve(1); }) });
+    f.context.chat[1].mes = '短回复';
+    f.controller.onGenerationStarted('normal');
+    const checking = f.controller.onGenerationEnded();
+    f.controller.onMessageDeleted(1);
+    release(); await checking;
+    assert.equal(f.calls.generate, 0);
+    assert.equal(f.controller.getState().status, 'cancelled');
+});
+
 test('late rejection from a cancelled generation stays silent and cannot overwrite state', async () => {
     let rejectGeneration;
     const f = fixture({ generate: () => {

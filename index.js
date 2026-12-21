@@ -72,7 +72,7 @@ jQuery(async () => {
         eventSource.on(event_types.CHAT_CHANGED, () => controller.cancel('chat-changed'));
         eventSource.on(event_types.MESSAGE_SWIPED, () => controller.cancel('swiped'));
         eventSource.on(event_types.MESSAGE_EDITED, controller.onMessageEdited);
-        eventSource.on(event_types.MESSAGE_DELETED, () => controller.cancel('deleted'));
+        eventSource.on(event_types.MESSAGE_DELETED, controller.onMessageDeleted);
 
         const html = await renderExtensionTemplateAsync(extensionFolder(), 'settings');
         const mount = document.getElementById('extensions_settings2') || document.getElementById('extensions_settings');
