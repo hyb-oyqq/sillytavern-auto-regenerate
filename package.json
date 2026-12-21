@@ -1,6 +1,6 @@
 {
   "name": "sillytavern-auto-regenerate",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -9,6 +9,6 @@
   },
   "scripts": {
     "test": "node --test tests/*.test.js",
-    "check": "node --check index.js && node --check retry-policy.js && node --check retry-controller.js && node --check retry-history.js && node --check message-history.js"
+    "check": "node --check index.js && node --check retry-policy.js && node --check retry-controller.js && node --check retry-history.js && node --check message-history.js && node --check generation-events.js"
   }
 }

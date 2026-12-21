@@ -3,6 +3,7 @@ import { event_types, eventSource, saveChatConditional, saveSettingsDebounced } 
 import { createRetryController } from './retry-controller.js';
 import { ensureRetryHistoryButtons, showRetryHistory } from './message-history.js';
 import { normalizeSettings } from './retry-policy.js';
+import { registerGenerationEvents } from './generation-events.js';
 
 const KEY = 'AutoRegenerate';
 const STATUS_LABELS = {
@@ -81,10 +82,15 @@ jQuery(async () => {
             onStatus: renderStatus,
             persist: saveChatConditional,
         });
-        eventSource.on(event_types.GENERATION_STARTED, controller.onGenerationStarted);
-        eventSource.on(event_types.GENERATION_ENDED, () => void controller.onGenerationEnded());
+        registerGenerationEvents(eventSource, event_types, {
+            onStarted: controller.onGenerationStarted,
+            onEnded: controller.onGenerationEnded,
+        });
         eventSource.on(event_types.GENERATION_STOPPED, () => controller.cancel('stopped'));
-        eventSource.on(event_types.CHAT_CHANGED, () => controller.cancel('chat-changed'));
+        eventSource.on(event_types.CHAT_CHANGED, () => {
+            controller.cancel('chat-changed');
+            ensureRetryHistoryButtons(getContext().chat);
+        });
         eventSource.on(event_types.MESSAGE_SWIPED, () => controller.cancel('swiped'));
         eventSource.on(event_types.MESSAGE_EDITED, controller.onMessageEdited);
         eventSource.on(event_types.MESSAGE_DELETED, controller.onMessageDeleted);
