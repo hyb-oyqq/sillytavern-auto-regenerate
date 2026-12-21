@@ -1,0 +1,19 @@
+<div class="inline-drawer auto-regenerate-settings">
+    <div class="inline-drawer-toggle inline-drawer-header">
+        <div class="inline-drawer-icon fa-solid fa-rotate-right"></div>
+        <div>短回复自动重试</div>
+        <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
+    </div>
+    <div class="inline-drawer-content">
+        <label class="checkbox_label" for="auto_regenerate_enabled">
+            <input id="auto_regenerate_enabled" type="checkbox" />
+            <span>启用空回复与短回复自动重试</span>
+        </label>
+        <label for="auto_regenerate_min_tokens">最低正文 token（0 表示只检查空回复）</label>
+        <input id="auto_regenerate_min_tokens" class="text_pole" type="number" min="0" max="10000" step="1" />
+        <label for="auto_regenerate_max_retries">自动重试上限（不含首次生成）</label>
+        <input id="auto_regenerate_max_retries" class="text_pole" type="number" min="0" max="20" step="1" />
+        <small>使用酒馆当前分词器计算原始正文，不包含推理内容；不合格结果保留在滑动分支中。</small>
+        <div id="auto_regenerate_status" class="auto-regenerate-status" aria-live="polite">状态：空闲</div>
+    </div>
+</div>

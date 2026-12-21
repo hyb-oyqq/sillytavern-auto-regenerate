@@ -1,0 +1,17 @@
+.auto-regenerate-settings .inline-drawer-content {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65em;
+}
+
+.auto-regenerate-settings input[type="number"] {
+    width: 12em;
+    max-width: 100%;
+}
+
+.auto-regenerate-status {
+    padding: 0.5em;
+    border-radius: 0.4em;
+    background: var(--black30a);
+    font-size: 0.9em;
+}

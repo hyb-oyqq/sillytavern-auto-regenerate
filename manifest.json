@@ -1,0 +1,10 @@
+{
+  "display_name": "短回复自动重试",
+  "loading_order": 25,
+  "requires": [],
+  "optional": [],
+  "js": "index.js",
+  "css": "style.css",
+  "author": "小淇",
+  "version": "1.0.0"
+}
