@@ -29,6 +29,29 @@ export function createRetryController({ getContext, getSettings, countTokens, ge
             && snapshot.message.mes === snapshot.text;
     }
 
+    function restoreRegenerateHistory(current, message) {
+        const previous = current.origin?.message;
+        if (!previous || previous === message || current.historyRestored) return;
+        current.historyRestored = true;
+
+        const previousSwipes = Array.isArray(previous.swipes) ? structuredClone(previous.swipes) : [previous.mes];
+        if (!previousSwipes.length) return;
+        const generatedSwipes = Array.isArray(message.swipes) ? structuredClone(message.swipes) : [message.mes];
+        const generatedSwipeId = Number.isInteger(message.swipe_id)
+            ? message.swipe_id
+            : Math.max(0, generatedSwipes.length - 1);
+        const previousInfo = previousSwipes.map((_, index) => structuredClone(
+            previous.swipe_info?.[index] ?? { send_date: previous.send_date, extra: previous.extra ?? {} },
+        ));
+        const generatedInfo = generatedSwipes.map((_, index) => structuredClone(
+            message.swipe_info?.[index] ?? { send_date: message.send_date, extra: message.extra ?? {} },
+        ));
+
+        message.swipes = [...previousSwipes, ...generatedSwipes];
+        message.swipe_info = [...previousInfo, ...generatedInfo];
+        message.swipe_id = previousSwipes.length + generatedSwipeId;
+    }
+
     function generationFailed(error, marker) {
         const ownsState = pending === marker || session === marker.owner || session?.origin === marker;
         if (!ownsState) return;
@@ -52,7 +75,7 @@ export function createRetryController({ getContext, getSettings, countTokens, ge
             chat: context.chat, chatId: context.chatId, type,
             retries: automatic ? candidate.retries : 0,
             origin: automatic ? candidate : null,
-            checking: false, message: null, targetIndex: -1, text: '',
+            checking: false, historyRestored: false, message: null, targetIndex: -1, text: '',
         };
         publish('generating', session.retries);
     }
@@ -67,6 +90,7 @@ export function createRetryController({ getContext, getSettings, countTokens, ge
         const index = context.chat.length - 1;
         const message = context.chat[index];
         if (!message || message.is_user || message.is_system) { session = null; publish('idle'); return; }
+        restoreRegenerateHistory(current, message);
         current.message = message;
         current.targetIndex = index;
         current.text = typeof message.mes === 'string' ? message.mes : '';

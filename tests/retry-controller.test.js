@@ -121,6 +121,35 @@ test('duplicate completion events cannot start parallel retries', async () => {
     assert.equal(f.calls.generate, 1);
 });
 
+test('automatic retries retain rejected replies as older swipe branches', async () => {
+    const f = fixture({
+        countTokens: async text => text === '合格回复' ? 32 : 1,
+        generate: async () => {
+            f.calls.generate++;
+            f.controller.onGenerationStarted('regenerate');
+            f.context.chat[f.context.chat.length - 1] = {
+                is_user: false,
+                mes: '合格回复',
+                swipes: ['合格回复'],
+                swipe_id: 0,
+                swipe_info: [{ send_date: 'new' }],
+            };
+            await f.controller.onGenerationEnded();
+        },
+    });
+    const rejected = f.context.chat.at(-1);
+    rejected.mes = '短回复';
+    rejected.swipes = ['短回复'];
+    rejected.swipe_id = 0;
+    rejected.swipe_info = [{ send_date: 'old' }];
+    await finishNormal(f);
+    const current = f.context.chat.at(-1);
+    assert.equal(current.mes, '合格回复');
+    assert.deepEqual(current.swipes, ['短回复', '合格回复']);
+    assert.deepEqual(current.swipe_info, [{ send_date: 'old' }, { send_date: 'new' }]);
+    assert.equal(current.swipe_id, 1);
+});
+
 test('native regenerate deletion does not cancel the new regeneration session', async () => {
     const f = fixture({ replies: ['合格回复'], countTokens: async () => 32 });
     f.controller.onGenerationStarted('regenerate');
