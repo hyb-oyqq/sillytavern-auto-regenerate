@@ -229,3 +229,19 @@ test('another extension generation cancels a retry waiting for streaming release
     assert.equal(f.calls.generate, 0);
     assert.equal(f.controller.getState().status, 'generating');
 });
+
+
+test('keyword rejection retries once and explains the matched keyword', async () => {
+    const f = fixture({
+        replies: ['合格回复'],
+        countTokens: async text => text === '合格回复' ? 300 : 100,
+    });
+    f.settings.keywordMinTokens = 256;
+    f.settings.keywords = ['抱歉，我无法'];
+    f.context.chat.at(-1).mes = '抱歉，我无法完成这个请求。';
+    await finishNormal(f);
+    assert.equal(f.calls.generate, 1);
+    assert.equal(f.controller.getState().status, 'passed');
+    assert.match(f.calls.info[0], /关键词/);
+    assert.match(f.calls.info[0], /抱歉，我无法/);
+});

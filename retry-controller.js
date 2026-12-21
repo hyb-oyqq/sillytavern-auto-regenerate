@@ -127,7 +127,11 @@ export function createRetryController({ getContext, getSettings, countTokens, ge
         };
         pending = marker;
         publish('retrying', marker.retries, result.tokenCount);
-        const reason = result.reason === 'empty' ? '空回复' : `回复仅 ${result.tokenCount} tokens`;
+        const reason = result.reason === 'empty'
+            ? '空回复'
+            : result.reason === 'keyword'
+                ? `命中关键词“${result.matchedKeyword}”，回复仅 ${result.tokenCount} tokens`
+                : `回复仅 ${result.tokenCount} tokens`;
         notify.info?.(`${reason}，正在自动重新生成（${marker.retries}/${settings.maxRetries}）`);
         // GENERATION_ENDED fires before native Generate clears its global streaming processor.
         // Starting regenerate earlier lets that old cleanup null out the new processor instead.

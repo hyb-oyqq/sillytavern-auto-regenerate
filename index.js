@@ -31,19 +31,25 @@ function syncControls() {
     const settings = readSettings();
     document.getElementById('auto_regenerate_enabled').checked = settings.enabled;
     document.getElementById('auto_regenerate_min_tokens').value = settings.minTokens;
+    document.getElementById('auto_regenerate_keyword_min_tokens').value = settings.keywordMinTokens;
+    document.getElementById('auto_regenerate_keywords').value = settings.keywords.join('\n');
     document.getElementById('auto_regenerate_max_retries').value = settings.maxRetries;
 }
 
 function bindControls(controller) {
     const enabled = document.getElementById('auto_regenerate_enabled');
     const minTokens = document.getElementById('auto_regenerate_min_tokens');
+    const keywordMinTokens = document.getElementById('auto_regenerate_keyword_min_tokens');
+    const keywords = document.getElementById('auto_regenerate_keywords');
     const maxRetries = document.getElementById('auto_regenerate_max_retries');
     enabled.addEventListener('change', () => {
         readSettings().enabled = enabled.checked;
         saveSettingsDebounced();
         controller.onSettingsChanged();
     });
-    for (const [element, key] of [[minTokens, 'minTokens'], [maxRetries, 'maxRetries']]) {
+    for (const [element, key] of [
+        [minTokens, 'minTokens'], [keywordMinTokens, 'keywordMinTokens'], [maxRetries, 'maxRetries'],
+    ]) {
         element.addEventListener('change', () => {
             const settings = readSettings();
             settings[key] = normalizeSettings({ ...settings, [key]: element.value })[key];
@@ -52,6 +58,13 @@ function bindControls(controller) {
             controller.onSettingsChanged();
         });
     }
+    keywords.addEventListener('change', () => {
+        const settings = readSettings();
+        settings.keywords = normalizeSettings({ ...settings, keywords: keywords.value.split(/\r?\n/) }).keywords;
+        saveSettingsDebounced();
+        syncControls();
+        controller.onSettingsChanged();
+    });
 }
 
 jQuery(async () => {
