@@ -1,7 +1,24 @@
+.auto-regenerate-settings .inline-drawer-header,
+.auto-regenerate-settings .inline-drawer-content,
+.auto-regenerate-settings label,
+.auto-regenerate-settings small {
+    text-align: left;
+}
+
+.auto-regenerate-settings .auto-regenerate-title {
+    flex: 1;
+    text-align: left;
+}
+
 .auto-regenerate-settings .inline-drawer-content {
     display: flex;
     flex-direction: column;
+    align-items: stretch;
     gap: 0.65em;
+}
+
+.auto-regenerate-settings .checkbox_label {
+    justify-content: flex-start;
 }
 
 .auto-regenerate-settings input[type="number"] {
@@ -9,9 +26,48 @@
     max-width: 100%;
 }
 
+.auto-regenerate-settings textarea {
+    width: 100%;
+    resize: vertical;
+}
+
+.auto-regenerate-settings small {
+    line-height: 1.5;
+}
+
 .auto-regenerate-status {
     padding: 0.5em;
     border-radius: 0.4em;
     background: var(--black30a);
+    font-size: 0.9em;
+}
+
+.auto-regenerate-history-popup {
+    text-align: left;
+    line-height: 1.6;
+}
+
+.auto-regenerate-history-popup h4 {
+    margin: 0 0 0.75em;
+}
+
+.auto-regenerate-history-list {
+    max-height: 50vh;
+    margin: 0;
+    padding-left: 1.5em;
+    overflow-y: auto;
+}
+
+.auto-regenerate-history-list li {
+    margin-bottom: 0.75em;
+}
+
+.auto-regenerate-history-reason {
+    font-weight: 600;
+}
+
+.auto-regenerate-history-hint {
+    margin: 1em 0 0;
+    opacity: 0.75;
     font-size: 0.9em;
 }

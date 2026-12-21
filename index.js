@@ -1,6 +1,7 @@
 import { extension_settings, getContext, renderExtensionTemplateAsync } from '../../../extensions.js';
-import { event_types, eventSource, saveSettingsDebounced } from '../../../../script.js';
+import { event_types, eventSource, saveChatConditional, saveSettingsDebounced } from '../../../../script.js';
 import { createRetryController } from './retry-controller.js';
+import { ensureRetryHistoryButtons, showRetryHistory } from './message-history.js';
 import { normalizeSettings } from './retry-policy.js';
 
 const KEY = 'AutoRegenerate';
@@ -78,6 +79,7 @@ jQuery(async () => {
             notify: globalThis.toastr,
             logger: console,
             onStatus: renderStatus,
+            persist: saveChatConditional,
         });
         eventSource.on(event_types.GENERATION_STARTED, controller.onGenerationStarted);
         eventSource.on(event_types.GENERATION_ENDED, () => void controller.onGenerationEnded());
@@ -86,6 +88,20 @@ jQuery(async () => {
         eventSource.on(event_types.MESSAGE_SWIPED, () => controller.cancel('swiped'));
         eventSource.on(event_types.MESSAGE_EDITED, controller.onMessageEdited);
         eventSource.on(event_types.MESSAGE_DELETED, controller.onMessageDeleted);
+        eventSource.on(event_types.CHARACTER_MESSAGE_RENDERED, messageId => {
+            ensureRetryHistoryButtons(getContext().chat, messageId);
+        });
+        document.addEventListener('click', event => {
+            const button = event.target.closest('.auto-regenerate-history');
+            if (!button) return;
+            const messageId = Number(button.closest('.mes')?.getAttribute('mesid'));
+            const message = getContext().chat[messageId];
+            if (!message) return;
+            void showRetryHistory(message).catch(error => {
+                console.error('[AutoRegenerate] Failed to show retry history', error);
+                globalThis.toastr?.error?.(`无法显示重试记录：${error?.message || error}`);
+            });
+        });
 
         const html = await renderExtensionTemplateAsync(extensionFolder(), 'settings');
         const mount = document.getElementById('extensions_settings2') || document.getElementById('extensions_settings');
@@ -93,6 +109,7 @@ jQuery(async () => {
         mount.insertAdjacentHTML('beforeend', html);
         syncControls();
         bindControls(controller);
+        ensureRetryHistoryButtons(getContext().chat);
         renderStatus(controller.getState());
         console.log('[AutoRegenerate] ready');
     } catch (error) {
