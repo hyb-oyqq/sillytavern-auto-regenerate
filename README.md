@@ -12,7 +12,14 @@ token 使用酒馆当前分词器计算，只统计原始 `mes`，不包含推�
 
 ## 安装
 
-将本目录复制到 SillyTavern 的 `public/scripts/extensions/third-party/AutoRegenerate`，刷新页面并在扩展面板中确认“短回复自动重试”已启用。当前 Docker 部署直接复制到宿主机的 `SillyTavern/extensions/AutoRegenerate`。
+在 SillyTavern 的第三方扩展目录中克隆本仓库：
+
+```bash
+cd SillyTavern/public/scripts/extensions/third-party
+git clone https://github.com/hyb-oyqq/sillytavern-auto-regenerate.git AutoRegenerate
+```
+
+刷新页面，并在扩展面板中确认“短回复自动重试”已启用。Docker 部署也可以将本目录挂载或复制到对应的第三方扩展目录。
 
 ## 开发验证
 
@@ -22,3 +29,7 @@ npm test
 ```
 
 测试不需要模型、网络或第三方依赖。
+
+## 开源许可
+
+本项目采用 [MIT License](LICENSE)。

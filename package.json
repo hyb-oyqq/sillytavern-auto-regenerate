@@ -1,8 +1,12 @@
 {
   "name": "sillytavern-auto-regenerate",
   "version": "1.0.0",
-  "private": true,
   "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hyb-oyqq/sillytavern-auto-regenerate.git"
+  },
   "scripts": {
     "test": "node --test tests/*.test.js",
     "check": "node --check index.js && node --check retry-policy.js && node --check retry-controller.js"
