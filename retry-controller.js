@@ -135,13 +135,9 @@ export function createRetryController({ getContext, getSettings, countTokens, ge
         notify.info?.(`${reason}，正在自动重新生成（${marker.retries}/${settings.maxRetries}）`);
         // GENERATION_ENDED fires before native Generate clears its global streaming processor.
         // Starting regenerate earlier lets that old cleanup null out the new processor instead.
-        const waitStarted = Date.now();
         try {
             while (getContext().streamingProcessor) {
                 if (pending !== marker || !isCurrent(current)) return;
-                if (Date.now() - waitStarted >= 5000) {
-                    throw new Error('等待上一代流式生成收尾超时，请重新生成');
-                }
                 await new Promise(resolve => setTimeout(resolve, 10));
             }
             await new Promise(resolve => setTimeout(resolve, 0));

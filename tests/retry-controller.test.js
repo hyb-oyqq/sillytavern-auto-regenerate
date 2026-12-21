@@ -245,3 +245,23 @@ test('keyword rejection retries once and explains the matched keyword', async ()
     assert.match(f.calls.info[0], /关键词/);
     assert.match(f.calls.info[0], /抱歉，我无法/);
 });
+
+test('a delayed native cleanup is not misreported as a timeout', async () => {
+    const originalNow = Date.now;
+    let nowCalls = 0;
+    Date.now = () => ++nowCalls > 1 ? originalNow() + 6000 : originalNow();
+    try {
+        const f = fixture({
+            replies: ['合格回复'],
+            countTokens: async text => text === '合格回复' ? 300 : 100,
+        });
+        f.context.streamingProcessor = { type: 'normal', isFinished: true };
+        setTimeout(() => { f.context.streamingProcessor = null; }, 20);
+        await finishNormal(f);
+        assert.equal(f.calls.generate, 1);
+        assert.equal(f.controller.getState().status, 'passed');
+        assert.equal(f.calls.error.length, 0);
+    } finally {
+        Date.now = originalNow;
+    }
+});
